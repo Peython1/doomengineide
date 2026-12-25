@@ -13,7 +13,7 @@ import Explorer from './studio/Explorer';
 import Properties from './studio/Properties';
 import Viewport from './studio/Viewport';
 import Toolbox from './studio/Toolbox';
-import PlayControls from './studio/PlayControls';
+import { MobileLayout } from "./studio/MobileLayout";
 import type { Piece } from './studio/types';
 import FileExplorer from './fileExplorer/FileExplorer';
 import { Button } from '@/components/ui/button';
@@ -304,15 +304,14 @@ const IDE = ({
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
-      <section className="h-72 shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
-        <PlayControls playing={playing} onPlay={() => setPlaying(true)} onStop={() => setPlaying(false)} />
-        <div className="flex-1 grid grid-cols-2 lg:grid-cols-4 min-h-0">
-          <Toolbox onAdd={addPiece} />
-          <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />
-          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} />
-          <Properties piece={selectedPiece} onChange={updatePiece} />
-        </div>
-      </section>
+      <MobileLayout
+        viewport={<Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} />}
+        properties={<Properties piece={selectedPiece} onChange={updatePiece} />}
+        explorer={<Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />}
+        toolbox={<Toolbox onAdd={addPiece} />}
+        playing={playing}
+        onTogglePlay={() => setPlaying((value) => !value)}
+      />
     </div>
   );
 };
