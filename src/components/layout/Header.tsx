@@ -320,7 +320,7 @@ const Header = ({
       <div className="flex items-center gap-2">
         <SidebarTrigger />
         <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-          DoomEngine IDLE
+          DoomEngine IDE
         </h1>
       </div>
       <div className="flex items-center gap-2">

@@ -9,6 +9,11 @@ import {
 import CodeEditor from './editor/CodeEditor';
 import ConsoleOutput from './console/ConsoleOutput';
 import GamePreview from './preview/GamePreview';
+import Explorer from './studio/Explorer';
+import Properties from './studio/Properties';
+import Viewport from './studio/Viewport';
+import Toolbox from './studio/Toolbox';
+import PlayControls from './studio/PlayControls';
 import FileExplorer from './fileExplorer/FileExplorer';
 import { Button } from '@/components/ui/button';
 import { Settings, Maximize2, Minimize2, Code, Folder } from 'lucide-react';
@@ -111,8 +116,8 @@ const IDE = ({
   }));
 
   return (
-    <div className="h-[calc(100vh-56px)] w-full">
-      <ResizablePanelGroup direction="horizontal">
+    <div className="h-[calc(100vh-56px)] w-full flex flex-col">
+      <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
         <ResizablePanel 
           defaultSize={20} 
           minSize={filePanelCollapsed ? 0 : 15} 
@@ -275,6 +280,15 @@ const IDE = ({
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <section className="h-72 shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
+        <PlayControls />
+        <div className="flex-1 grid grid-cols-2 lg:grid-cols-4 min-h-0">
+          <Toolbox />
+          <Explorer />
+          <Viewport />
+          <Properties />
+        </div>
+      </section>
     </div>
   );
 };

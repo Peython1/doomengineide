@@ -36,7 +36,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
         
         toast({
           title: "Login de administrador",
-          description: "Bem-vindo ao painel de administração do DoomEngine IDLE!",
+          description: "Bem-vindo ao painel de administração do DoomEngine IDE!",
         });
         onClose();
         return;
@@ -49,7 +49,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
         
         toast({
           title: "Login bem-sucedido",
-          description: "Bem-vindo de volta ao DoomEngine IDLE!",
+          description: "Bem-vindo de volta ao DoomEngine IDE!",
         });
         onClose();
       } else {
@@ -78,11 +78,11 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{isLogin ? 'Entrar no DoomEngine IDLE' : 'Criar nova conta'}</DialogTitle>
+          <DialogTitle>{isLogin ? 'Entrar no DoomEngine IDE' : 'Criar nova conta'}</DialogTitle>
           <DialogDescription>
             {isLogin 
               ? 'Entre com sua conta para salvar e sincronizar seus projetos.' 
-              : 'Crie uma conta para começar a usar todos os recursos do DoomEngine IDLE.'}
+              : 'Crie uma conta para começar a usar todos os recursos do DoomEngine IDE.'}
           </DialogDescription>
         </DialogHeader>
         

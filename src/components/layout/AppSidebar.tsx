@@ -31,7 +31,7 @@ const AppSidebar = () => {
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-medium">DoomEngine IDLE</h3>
+          <h3 className="text-sm font-medium">DoomEngine IDE</h3>
           <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Beta</span>
         </div>
       </SidebarHeader>
