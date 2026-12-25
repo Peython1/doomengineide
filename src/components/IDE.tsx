@@ -14,6 +14,7 @@ import Properties from './studio/Properties';
 import Viewport from './studio/Viewport';
 import Toolbox from './studio/Toolbox';
 import PlayControls from './studio/PlayControls';
+import type { Piece } from './studio/types';
 import FileExplorer from './fileExplorer/FileExplorer';
 import { Button } from '@/components/ui/button';
 import { Settings, Maximize2, Minimize2, Code, Folder } from 'lucide-react';
@@ -44,6 +45,29 @@ const IDE = ({
 }: IDEProps) => {
   // Estado para controlar o layout dos painéis
   const [filePanelCollapsed, setFilePanelCollapsed] = useState(false);
+  const [pieces, setPieces] = useState<Piece[]>([
+    { id: 'baseplate', name: 'Baseplate', kind: 'Part', color: '#5b8c5a', anchored: true, x: 10, y: 230, width: 300, height: 50 },
+    { id: 'spawnlocation', name: 'SpawnLocation', kind: 'SpawnLocation', color: '#c8c8c8', anchored: true, x: 120, y: 170, width: 80, height: 60 },
+  ]);
+  const [selectedId, setSelectedId] = useState<string | null>('baseplate');
+  const [playing, setPlaying] = useState(false);
+  const selectedPiece = pieces.find((piece) => piece.id === selectedId) ?? null;
+  const addPiece = (type: string) => {
+    const kind = type === 'Spawn' ? 'SpawnLocation' : type;
+    const count = pieces.filter((piece) => piece.name.startsWith(kind)).length;
+    const colors: Record<string, string> = { Part: '#a3a2a5', SpawnLocation: '#c8c8c8', Script: '#7a5fd0', Model: '#4a90d9' };
+    const piece: Piece = {
+      id: kind.toLowerCase() + '-' + Date.now(),
+      name: count === 0 ? kind : kind + (count + 1),
+      kind, color: colors[kind] ?? '#a3a2a5', anchored: false,
+      x: 20 + ((pieces.length * 30) % 180), y: 30 + ((pieces.length * 24) % 120),
+      width: 80, height: 50,
+    };
+    setPieces((prev) => [...prev, piece]);
+    setSelectedId(piece.id);
+  };
+  const updatePiece = (updated: Piece) => setPieces((prev) => prev.map((piece) => (piece.id === updated.id ? updated : piece)));
+
   const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
   const [previewPanelCollapsed, setPreviewPanelCollapsed] = useState(false);
   
@@ -281,12 +305,12 @@ const IDE = ({
         </ResizablePanel>
       </ResizablePanelGroup>
       <section className="h-72 shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
-        <PlayControls />
+        <PlayControls playing={playing} onPlay={() => setPlaying(true)} onStop={() => setPlaying(false)} />
         <div className="flex-1 grid grid-cols-2 lg:grid-cols-4 min-h-0">
-          <Toolbox />
-          <Explorer />
-          <Viewport />
-          <Properties />
+          <Toolbox onAdd={addPiece} />
+          <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />
+          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} />
+          <Properties piece={selectedPiece} onChange={updatePiece} />
         </div>
       </section>
     </div>

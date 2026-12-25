@@ -1,33 +1,35 @@
-import { useState } from 'react';
+import type { Piece } from './types';
 
-type Props = {
-  initialName?: string;
-  initialColor?: string;
-  onChange?: (name: string, color: string) => void;
-};
+interface PropertiesProps {
+  piece: Piece | null;
+  onChange: (piece: Piece) => void;
+}
 
-export default function Properties({ initialName = 'Part', initialColor = '#a3a2a5', onChange }: Props) {
-  const [name, setName] = useState(initialName);
-  const [color, setColor] = useState(initialColor);
-  const [anchored, setAnchored] = useState(true);
-  const update = (n: string, c: string) => { setName(n); setColor(c); onChange?.(n, c); };
-  const label = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: '1px solid #444' } as const;
+const label = { display: 'block', marginTop: 10, marginBottom: 4 } as const;
+const input = { width: '100%', boxSizing: 'border-box', background: '#3c3c3c', color: '#fff', border: '1px solid #555', padding: 4 } as const;
+
+export default function Properties({ piece, onChange }: PropertiesProps) {
   return (
-    <aside style={{ background: '#2b2b2b', color: '#ddd', fontFamily: 'sans-serif', minWidth: 220 }}>
-      <header style={{ padding: 8, background: '#3a3a3a' }}><strong>Properties</strong></header>
-      <label style={label}>Name
-        <input value={name} onChange={(e) => update(e.target.value, color)} style={{ flex: 1 }} />
-      </label>
-      <label style={label}>Color
-        <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <input type="color" value={color} onChange={(e) => update(name, e.target.value)} />
-          <code>{color}</code>
-        </span>
-      </label>
-      <label style={label}>Anchored
-        <input type="checkbox" checked={anchored} onChange={(e) => setAnchored(e.target.checked)} />
-      </label>
-      <div style={{ margin: 8, height: 48, borderRadius: 4, background: color }} title={name} />
+    <aside style={{ background: '#252526', color: '#ddd', fontFamily: 'sans-serif', fontSize: 13, padding: 8, minWidth: 200, overflowY: 'auto' }}>
+      <div style={{ fontWeight: 700 }}>Properties</div>
+      {!piece ? (
+        <p>Nenhuma peca selecionada</p>
+      ) : (
+        <>
+          <label style={label}>Name</label>
+          <input style={input} value={piece.name} onChange={(e) => onChange({ ...piece, name: e.target.value })} />
+          <label style={label}>Color</label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input type="color" value={piece.color} onChange={(e) => onChange({ ...piece, color: e.target.value })} />
+            <input style={input} value={piece.color} onChange={(e) => onChange({ ...piece, color: e.target.value })} />
+          </div>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 12 }}>
+            <input type="checkbox" checked={piece.anchored} onChange={(e) => onChange({ ...piece, anchored: e.target.checked })} />
+            Anchored
+          </label>
+          <p style={{ color: '#999' }}>{piece.kind} - {piece.width}x{piece.height}</p>
+        </>
+      )}
     </aside>
   );
 }

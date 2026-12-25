@@ -1,44 +1,30 @@
-import { useState } from 'react';
+import type { Piece } from './types';
 
-type Node = { name: string; className: string; children?: Node[] };
+interface ExplorerProps {
+  pieces: Piece[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}
 
-const TREE: Node[] = [
-  {
-    name: 'Workspace',
-    className: 'Workspace',
-    children: [
-      { name: 'Baseplate', className: 'Part' },
-      { name: 'SpawnLocation', className: 'SpawnLocation' },
-      { name: 'Camera', className: 'Camera' },
-      { name: 'Terrain', className: 'Terrain' },
-    ],
-  },
-  { name: 'Players', className: 'Players' },
-  { name: 'Lighting', className: 'Lighting' },
-  { name: 'ReplicatedStorage', className: 'ReplicatedStorage' },
-  { name: 'ServerScriptService', className: 'ServerScriptService' },
-  { name: 'StarterGui', className: 'StarterGui' },
-];
-
-export default function Explorer({ onSelect }: { onSelect?: (name: string) => void }) {
-  const [selected, setSelected] = useState('Workspace');
-  const [open, setOpen] = useState(true);
-  const pick = (name: string) => { setSelected(name); onSelect?.(name); };
-  const row = (node: Node, depth: number) => (
-    <div key={node.name}>
-      <button onClick={() => pick(node.name)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', padding: '4px 8px', paddingLeft: 8 + depth * 16, background: selected === node.name ? '#0b5cad' : 'transparent', color: selected === node.name ? '#fff' : '#ddd' }}>
-        {node.children ? (open ? '▾ ' : '▸ ') : '· '}{node.name} <small style={{ opacity: 0.6 }}>{node.className}</small>
-      </button>
-      {node.children && open && node.children.map((c) => row(c, depth + 1))}
-    </div>
-  );
+export default function Explorer({ pieces, selectedId, onSelect }: ExplorerProps) {
   return (
-    <aside style={{ background: '#2b2b2b', color: '#ddd', fontFamily: 'sans-serif', minWidth: 200 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', padding: 8, background: '#3a3a3a' }}>
-        <strong>Explorer</strong>
-        <button onClick={() => setOpen(!open)}>{open ? '−' : '+'}</button>
-      </header>
-      {TREE.map((n) => row(n, 0))}
+    <aside style={{ background: '#252526', color: '#ddd', fontFamily: 'sans-serif', fontSize: 13, padding: 8, minWidth: 180, overflowY: 'auto' }}>
+      <div style={{ fontWeight: 700, marginBottom: 8 }}>Explorer</div>
+      <div>▾ Workspace</div>
+      {pieces.map((piece) => (
+        <button
+          key={piece.id}
+          onClick={() => onSelect(piece.id)}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6, width: '100%', textAlign: 'left',
+            marginLeft: 16, padding: '3px 6px', border: 'none', cursor: 'pointer',
+            background: piece.id === selectedId ? '#094771' : 'transparent', color: '#ddd',
+          }}
+        >
+          <span style={{ width: 10, height: 10, background: piece.color, display: 'inline-block', flexShrink: 0 }} />
+          {piece.name}
+        </button>
+      ))}
     </aside>
   );
 }

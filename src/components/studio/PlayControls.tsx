@@ -5,8 +5,9 @@ type Props = {
   onStop?: () => void;
 };
 
-export default function PlayControls({ onPlay, onStop }: Props) {
-  const [playing, setPlaying] = useState(false);
+export default function PlayControls({ playing: playingProp, onPlay, onStop }: Props) {
+  const [internalPlaying, setPlaying] = useState(false);
+  const playing = playingProp ?? internalPlaying;
   const play = () => { setPlaying(true); onPlay?.(); };
   const stop = () => { setPlaying(false); onStop?.(); };
   const btn = (disabled: boolean, bg: string) => ({
