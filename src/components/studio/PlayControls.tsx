@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 type Props = {
+  playing?: boolean;
   onPlay?: () => void;
   onStop?: () => void;
 };
