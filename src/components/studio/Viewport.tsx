@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Piece, Tool } from './types';
 
 interface ViewportProps {
@@ -31,7 +31,7 @@ export default function Viewport({ pieces, selectedId, onSelect, playing, tool =
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<{ piece: Piece; startX: number; startY: number } | null>(null);
 
-  useEffect(() => {
+  const keysRef = useRef<Set<string>>(new Set()); const playerRef = useRef({ x: 120, y: 120, z: 0, vz: 0 }); const [pos, setPos] = useState({ x: 120, y: 120, z: 0 }); const jump = () => { if (playing && playerRef.current.z === 0) playerRef.current.vz = 9; }; const touchBtn: React.CSSProperties = { pointerEvents: 'auto', width: 44, height: 44, borderRadius: 999, border: '1px solid #555', background: 'rgba(0,0,0,0.55)', color: '#fff', fontSize: 18, touchAction: 'none', userSelect: 'none' }; const press = (dir: string) => ({ onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); keysRef.current.add(dir); }, onPointerUp: () => keysRef.current.delete(dir), onPointerLeave: () => keysRef.current.delete(dir), onPointerCancel: () => keysRef.current.delete(dir) }); useEffect(() => { if (!playing) { keysRef.current.clear(); return; } const spawn = pieces.find((piece) => piece.kind === 'SpawnLocation'); playerRef.current = { x: spawn ? spawn.x + spawn.width / 2 : 120, y: spawn ? spawn.y + spawn.height / 2 : 120, z: 0, vz: 0 }; setPos({ x: Math.round(playerRef.current.x), y: Math.round(playerRef.current.y), z: 0 }); const dirs: Record<string,string> = { w:'up', arrowup:'up', s:'down', arrowdown:'down', a:'left', arrowleft:'left', d:'right', arrowright:'right' }; const down = (e: KeyboardEvent) => { const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return; const dir = dirs[e.key.toLowerCase()]; if (dir) { keysRef.current.add(dir); e.preventDefault(); } if (e.key === ' ' || e.code === 'Space') { if (playerRef.current.z === 0) playerRef.current.vz = 9; e.preventDefault(); } }; const up = (e: KeyboardEvent) => { const dir = dirs[e.key.toLowerCase()]; if (dir) keysRef.current.delete(dir); }; window.addEventListener('keydown', down); window.addEventListener('keyup', up); let raf = 0; const tick = () => { const p = playerRef.current; let mx = 0; let my = 0; if (keysRef.current.has('left')) mx -= 3; if (keysRef.current.has('right')) mx += 3; if (keysRef.current.has('up')) my -= 3; if (keysRef.current.has('down')) my += 3; if (mx || my) { const n = Math.hypot(mx, my); p.x += (mx / n) * 3; p.y += (my / n) * 3; } if (p.vz !== 0 || p.z > 0) { p.z += p.vz; p.vz -= 0.55; if (p.z <= 0) { p.z = 0; p.vz = 0; } } setPos((prev) => { const next = { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) }; return prev.x === next.x && prev.y === next.y && prev.z === next.z ? prev : next; }); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); cancelAnimationFrame(raf); keysRef.current.clear(); }; }, [playing]); useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const draw = () => {
@@ -48,8 +48,8 @@ export default function Viewport({ pieces, selectedId, onSelect, playing, tool =
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, rect.width, rect.height);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      for (let x = 0; x < rect.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); ctx.stroke(); }
-      for (let y = 0; y < rect.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke(); }
+      const camX = playing ? pos.x - rect.width / 2 : 0; const camY = playing ? pos.y - rect.height / 2 : 0; ctx.save(); ctx.translate(-camX, -camY); for (let x = Math.floor(camX / 40) * 40; x < camX + rect.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); ctx.stroke(); }
+      for (let y = Math.floor(camY / 40) * 40; y < camY + rect.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke(); }
       for (const piece of pieces) {
         ctx.save();
       ctx.translate(piece.x + piece.width / 2, piece.y + piece.height / 2);
@@ -80,16 +80,17 @@ export default function Viewport({ pieces, selectedId, onSelect, playing, tool =
       }
       if (playing) {
         const spawn = pieces.find((p) => p.kind === 'SpawnLocation');
-        const cx = spawn ? spawn.x + spawn.width / 2 : rect.width / 2;
-        const feetY = spawn ? spawn.y : rect.height / 2;
-        drawCharacter(ctx, cx, feetY);
+        const cx = pos.x;
+        const feetY = pos.y - pos.z;
+        drawCharacter(ctx, cx, feetY); ctx.fillStyle = "#fff"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"; ctx.fillText("Personagem", cx, feetY - 86);
       }
+      ctx.restore();
     };
     draw();
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [pieces, selectedId, playing]);
+  }, [pieces, selectedId, playing, pos]);
 
   const pointFromEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -133,9 +134,9 @@ export default function Viewport({ pieces, selectedId, onSelect, playing, tool =
   };
   const endDrag = () => { dragRef.current = null; };
   return (
-    <section style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#1e1e1e', color: '#ddd', fontFamily: 'sans-serif', minWidth: 0 }}>
+    <section style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', background: '#1e1e1e', color: '#ddd', fontFamily: 'sans-serif', minWidth: 0 }}>
       <div style={{ padding: 6, fontSize: 13, fontWeight: 700 }}>Viewport{playing ? ' - Playing' : ''}</div>
       <canvas ref={canvasRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} style={{ flex: 1, width: '100%', minHeight: 320, display: 'block', cursor: tool === 'Selecionar' ? 'pointer' : 'grab', touchAction: 'none' }} />
-    </section>
+    {playing && (<div style={{ position: 'absolute', left: 8, right: 8, bottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none' }}><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 44px)', gap: 4 }}><span /><button type="button" aria-label="Mover para cima" style={touchBtn} {...press('up')}>▲</button><span /><button type="button" aria-label="Mover para esquerda" style={touchBtn} {...press('left')}>◀</button><button type="button" aria-label="Mover para baixo" style={touchBtn} {...press('down')}>▼</button><button type="button" aria-label="Mover para direita" style={touchBtn} {...press('right')}>▶</button></div><button type="button" aria-label="Pular" style={{ ...touchBtn, width: 60, height: 60, fontSize: 12, fontWeight: 700 }} onPointerDown={(e) => { e.preventDefault(); jump(); }}>Pular</button></div>)}</section>
   );
 }

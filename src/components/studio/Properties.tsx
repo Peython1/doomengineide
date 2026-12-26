@@ -37,7 +37,8 @@ export default function Properties({ piece, onChange }: PropertiesProps) {
             <input type="checkbox" checked={piece.anchored} onChange={(e) => onChange({ ...piece, anchored: e.target.checked })} />
             Anchored
           </label>
-          <p style={{ color: '#999' }}>{piece.kind} - {piece.width}x{piece.height}</p>
+          {piece.kind === 'Script' && (<><label style={label}>Script (print)</label><textarea aria-label="Script" rows={6} value={piece.script ?? ''} onChange={(e) => onChange({ ...piece, script: e.target.value })} placeholder={'print("Ola do Script!")'} style={{ ...input, fontFamily: 'monospace', resize: 'vertical' }} /></>)}
+<p style={{ color: '#999' }}>{piece.kind} - {piece.width}x{piece.height}</p>
         </>
       )}
     </aside>

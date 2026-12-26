@@ -542,7 +542,7 @@ const Index = () => {
         isRunning={isRunning}
         runCode={runCode}
         saveProject={saveProject}
-        consoleMessages={consoleMessages}
+        consoleMessages={consoleMessages} addConsoleMessage={addConsoleMessage}
         onCanvasRef={(ref) => canvasRef.current = ref}
       />
     </MainLayout>

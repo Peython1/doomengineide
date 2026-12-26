@@ -9,6 +9,7 @@ export interface Piece {
   width: number;
   height: number;
   rotation?: number;
+ script?: string;
 }
 
 export type Tool = "Selecionar" | "Mover" | "Girar" | "Escalar";

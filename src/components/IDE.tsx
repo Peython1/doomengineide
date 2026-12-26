@@ -29,7 +29,7 @@ interface IDEProps {
   isRunning: boolean;
   runCode: () => void;
   saveProject: () => void;
-  consoleMessages: {type: 'info' | 'error' | 'warning', message: string}[];
+  addConsoleMessage?: (type: 'info' | 'error' | 'warning', message: string) => void; consoleMessages: {type: 'info' | 'error' | 'warning', message: string}[];
   onCanvasRef: (ref: HTMLCanvasElement | null) => void;
 }
 
@@ -40,7 +40,7 @@ const IDE = ({
   isRunning,
   runCode,
   saveProject,
-  consoleMessages,
+  consoleMessages, addConsoleMessage,
   onCanvasRef
 }: IDEProps) => {
   // Estado para controlar o layout dos painéis
@@ -63,14 +63,14 @@ const IDE = ({
       name: count === 0 ? kind : kind + (count + 1),
       kind, color: colors[kind] ?? '#a3a2a5', anchored: false,
       x: 20 + ((pieces.length * 30) % 180), y: 30 + ((pieces.length * 24) % 120),
-      width: 80, height: 50, rotation: 0,
+      width: 80, height: 50, rotation: 0, script: kind === 'Script' ? 'print("Ola do Script!")' : undefined,
     };
     setPieces((prev) => [...prev, piece]);
     setSelectedId(piece.id);
   };
   const updatePiece = (updated: Piece) => setPieces((prev) => prev.map((piece) => (piece.id === updated.id ? updated : piece)));
 
-  const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
+  const log = (message: string) => addConsoleMessage?.('info', message); const runScripts = () => { pieces.filter((piece) => piece.kind === 'Script').forEach((piece) => { const code = piece.script || ''; const prints = [...code.matchAll(/print\s*\(\s*(["'])(.*?)\1\s*\)/g)]; if (prints.length) prints.forEach((m) => log(m[2])); else if (code.trim()) log(piece.name + ': ' + code.trim()); }); }; const startPlay = () => { setPlaying(true); log('Play iniciado - WASD/setas para andar, Espaco para pular'); runScripts(); }; const saveNamedProject = () => { const name = projectName.trim(); if (!name) { log('Digite um nome para salvar o projeto'); return; } try { const all = JSON.parse(localStorage.getItem('doomengineide:projects') || '{}'); all[name] = { name, pieces, savedAt: new Date().toISOString() }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; try { const all = JSON.parse(localStorage.getItem('doomengineide:projects') || '{}'); const proj = all[name]; if (proj && Array.isArray(proj.pieces)) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } } catch { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => { try { return Object.keys(JSON.parse(localStorage.getItem('doomengineide:projects') || '{}')); } catch { return []; } }); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
   const [previewPanelCollapsed, setPreviewPanelCollapsed] = useState(false);
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -306,13 +306,13 @@ const IDE = ({
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
-      <section className="h-72 shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '6px 8px' }} role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          </div>          <PlayControls playing={playing} onPlay={() => setPlaying(true)} onStop={() => setPlaying(false)} />
-        <div className="flex-1 grid grid-cols-2 lg:grid-cols-4 min-h-0">
+      <section className="h-[62vh] min-h-[440px] shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '6px 8px' }} role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          </div>          <PlayControls playing={playing} onPlay={startPlay} onStop={() => setPlaying(false)} /><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
+        <div className="flex flex-1 min-h-0 overflow-x-auto">
           <Toolbox onAdd={addPiece} />
-          <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />
+          {explorerOpen && <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />}
           <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} tool={tool} onChange={updatePiece} />
-          <Properties piece={selectedPiece} onChange={updatePiece} />
+          {propertiesOpen && <Properties piece={selectedPiece} onChange={updatePiece} />}
         </div>
       </section>
     </div>
