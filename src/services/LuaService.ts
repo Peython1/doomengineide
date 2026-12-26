@@ -11,9 +11,19 @@ export class LuaService {
     // Initialize Lua VM
     this.L = lauxlib.luaL_newstate();
     lualib.luaL_openlibs(this.L);
+    this.sandbox();
 
     // Set up custom print function for the console output
     this.setupCustomPrint();
+  }
+
+  // Codigo Lua (proprio ou de projeto aberto) nao pode alcancar o navegador,
+  // arquivos, rede nem a sessao: tira as libs perigosas do ambiente.
+  private sandbox() {
+    for (const name of ['os', 'io', 'debug', 'package', 'js', 'require', 'dofile', 'loadfile']) {
+      lua.lua_pushnil(this.L);
+      lua.lua_setglobal(this.L, name);
+    }
   }
 
   public setCanvas(canvas: HTMLCanvasElement) {
@@ -180,6 +190,7 @@ export class LuaService {
     lua.lua_close(this.L);
     this.L = lauxlib.luaL_newstate();
     lualib.luaL_openlibs(this.L);
+    this.sandbox();
 
     this.setupCustomPrint();
     if (this.canvas) {

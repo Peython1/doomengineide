@@ -45,7 +45,9 @@ export class ProjectService {
   async updateProject(project: Project): Promise<Project | null> {
     try {
       if (!project.id) return null;
-      
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) return null;
+
       const { data, error } = await supabase
         .from('projects')
         .update({
@@ -55,6 +57,7 @@ export class ProjectService {
           updated_at: new Date().toISOString()
         })
         .eq('id', project.id)
+        .eq('user_id', user.user.id)
         .select()
         .single();
       
@@ -93,10 +96,13 @@ export class ProjectService {
    */
   async getProject(id: string): Promise<Project | null> {
     try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) return null;
       const { data, error } = await supabase
         .from('projects')
         .select('*')
         .eq('id', id)
+        .eq('user_id', user.user.id)
         .single();
       
       if (error) throw error;
@@ -112,10 +118,13 @@ export class ProjectService {
    */
   async deleteProject(id: string): Promise<boolean> {
     try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) return false;
       const { error } = await supabase
         .from('projects')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user.user.id);
       
       if (error) throw error;
       return true;

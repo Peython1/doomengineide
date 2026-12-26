@@ -22,10 +22,8 @@ export class GitHubService {
     const { data } = await supabase.auth.getSession();
     this.userId = data.session?.user?.id || null;
     
-    // Tentativa de obter token do GitHub das metas do usuário
-    if (data.session?.user?.user_metadata?.github_token) {
-      this.token = data.session.user.user_metadata.github_token;
-    }
+    // Token do GitHub NUNCA vem de user_metadata nem fica salvo no navegador:
+    // so em memoria, definido explicitamente via setToken(), e some ao recarregar.
     
     // Configurações do repositório (em produção, obtenha do banco de dados ou configurações)
     this.repoOwner = 'user'; // Substitua pelo nome de usuário/organização do GitHub
@@ -43,8 +41,23 @@ export class GitHubService {
    * Configura o repositório GitHub atual
    */
   public setRepository(owner: string, name: string): void {
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(owner)) throw new Error('Dono do repositório inválido');
+    if (!/^[A-Za-z0-9._-]+$/.test(name) || name.includes('..')) throw new Error('Nome do repositório inválido');
     this.repoOwner = owner;
     this.repoName = name;
+  }
+
+  private safePath(path: string): string {
+    const parts = path.split('/').filter(Boolean);
+    if (!parts.length || parts.some((part) => part === '.' || part === '..')) {
+      throw new Error('Caminho de arquivo inválido');
+    }
+    return parts.map(encodeURIComponent).join('/');
+  }
+
+  private safeBranch(branch: string): string {
+    if (!/^[A-Za-z0-9._/-]+$/.test(branch) || branch.includes('..')) throw new Error('Branch inválida');
+    return branch.split('/').map(encodeURIComponent).join('/');
   }
   
   /**
@@ -62,11 +75,11 @@ export class GitHubService {
       for (const file of files) {
         // Primeira etapa: obtenha o conteúdo atual e o SHA (se existir)
         const fileInfoResponse = await fetch(
-          `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/contents/${file.path}?ref=${branch}`,
+          `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/contents/${this.safePath(file.path)}?ref=${encodeURIComponent(branch)}`,
           {
             method: 'GET',
             headers: {
-              'Authorization': `token ${this.token}`,
+              'Authorization': `Bearer ${this.token}`,
               'Content-Type': 'application/json',
             },
           }
@@ -96,11 +109,11 @@ export class GitHubService {
         }
         
         const response = await fetch(
-          `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/contents/${file.path}`,
+          `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/contents/${this.safePath(file.path)}`,
           {
             method: 'PUT',
             headers: {
-              'Authorization': `token ${this.token}`,
+              'Authorization': `Bearer ${this.token}`,
               'Content-Type': 'application/json',
             },
             body: JSON.stringify(payload),
@@ -134,7 +147,7 @@ export class GitHubService {
         `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/branches`,
         {
           headers: {
-            'Authorization': `token ${this.token}`,
+            'Authorization': `Bearer ${this.token}`,
           },
         }
       );
@@ -160,14 +173,15 @@ export class GitHubService {
     if (!this.isConfigured()) {
       return false;
     }
+    this.safeBranch(branchName);
     
     try {
       // 1. Obtenha o SHA do commit mais recente na branch base
       const refResponse = await fetch(
-        `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/git/refs/heads/${baseBranch}`,
+        `https://api.github.com/repos/${this.repoOwner}/${this.repoName}/git/refs/heads/${this.safeBranch(baseBranch)}`,
         {
           headers: {
-            'Authorization': `token ${this.token}`,
+            'Authorization': `Bearer ${this.token}`,
           },
         }
       );
@@ -186,7 +200,7 @@ export class GitHubService {
         {
           method: 'POST',
           headers: {
-            'Authorization': `token ${this.token}`,
+            'Authorization': `Bearer ${this.token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({

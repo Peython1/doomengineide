@@ -13,11 +13,11 @@ interface MainLayoutProps {
 const MainLayout = ({ children, header }: MainLayoutProps) => {
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex flex-col w-full">
+      <div className="h-dvh flex flex-col w-full overflow-hidden">
         {header || <Header />}
         <div className="flex flex-1 overflow-hidden">
           <AppSidebar />
-          <main className="flex-1 overflow-hidden">
+          <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
             {children}
           </main>
         </div>

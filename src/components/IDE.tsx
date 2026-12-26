@@ -21,6 +21,52 @@ import { Settings, Maximize2, Minimize2, Code, Folder } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Project } from '@/services/ProjectService';
 import { luaService } from '@/services/LuaService';
+import { exportToRbxlx } from '@/services/ExportService';
+
+// Dados salvos no navegador podem estar corrompidos ou adulterados: valida
+// tudo que volta do localStorage antes de usar (tipo, cor, numeros, tamanhos).
+const PIECE_KINDS = ['Part', 'SpawnLocation', 'Script', 'Model'];
+const clamp = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const sanitizePiece = (raw: unknown, index: number): Piece | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const piece = raw as Record<string, unknown>;
+  const kind = typeof piece.kind === 'string' && PIECE_KINDS.includes(piece.kind) ? piece.kind : 'Part';
+  return {
+    id: typeof piece.id === 'string' && piece.id ? piece.id.slice(0, 80) : `piece-${index}`,
+    name: typeof piece.name === 'string' && piece.name ? piece.name.slice(0, 80) : kind,
+    kind,
+    color: typeof piece.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(piece.color) ? piece.color : '#a3a2a5',
+    anchored: piece.anchored === true,
+    x: clamp(piece.x, -10000, 10000, 20),
+    y: clamp(piece.y, -10000, 10000, 20),
+    width: clamp(piece.width, 16, 5000, 80),
+    height: clamp(piece.height, 16, 5000, 50),
+    rotation: clamp(piece.rotation, -360, 360, 0),
+    script: kind === 'Script' && typeof piece.script === 'string' ? piece.script.slice(0, 20000) : undefined,
+  };
+};
+const sanitizePieces = (raw: unknown): Piece[] =>
+  Array.isArray(raw)
+    ? raw.slice(0, 500).map(sanitizePiece).filter((piece): piece is Piece => piece !== null)
+    : [];
+const readSavedProjects = (): Record<string, { name: string; pieces: Piece[] }> => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('doomengineide:projects') || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: Record<string, { name: string; pieces: Piece[] }> = {};
+    for (const [name, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (['__proto__', 'constructor', 'prototype'].includes(name)) continue;
+      const pieces = sanitizePieces((value as { pieces?: unknown })?.pieces);
+      if (pieces.length) clean[name.slice(0, 80)] = { name: name.slice(0, 80), pieces };
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+};
 
 interface IDEProps {
   currentProject: Project | null;
@@ -45,7 +91,7 @@ const IDE = ({
 }: IDEProps) => {
   // Estado para controlar o layout dos painéis
   const [filePanelCollapsed, setFilePanelCollapsed] = useState(false);
-  const [pieces, setPieces] = useState<Piece[]>(() => { try { const saved = localStorage.getItem('doomengine-pieces'); const parsed = saved ? JSON.parse(saved) : null; if (Array.isArray(parsed) && parsed.length) return parsed.map((piece: Piece) => ({ rotation: 0, ...piece })); } catch { /* pecas iniciais */ } return [
+  const [pieces, setPieces] = useState<Piece[]>(() => { try { const saved = localStorage.getItem('doomengine-pieces'); const parsed = saved ? JSON.parse(saved) : null; const clean = sanitizePieces(parsed); if (clean.length) return clean; } catch { /* pecas iniciais */ } return [
     { id: 'baseplate', name: 'Baseplate', kind: 'Part', color: '#5b8c5a', anchored: true, x: 10, y: 230, width: 300, height: 50 },
     { id: 'spawnlocation', name: 'SpawnLocation', kind: 'SpawnLocation', color: '#c8c8c8', anchored: true, x: 120, y: 170, width: 80, height: 60 },
   ]; })
@@ -69,8 +115,29 @@ const IDE = ({
     setSelectedId(piece.id);
   };
   const updatePiece = (updated: Piece) => setPieces((prev) => prev.map((piece) => (piece.id === updated.id ? updated : piece)));
+  const deleteSelectedPiece = () => {
+    if (!selectedPiece) return;
+    setPieces((prev) => prev.filter((piece) => piece.id !== selectedPiece.id));
+    setSelectedId(null);
+    log('Peca apagada: ' + selectedPiece.name);
+  };
+  const exportRbxlx = () => {
+    exportToRbxlx(projectName.trim() || 'doomengine-place', pieces.map((piece) => ({
+      name: piece.name,
+      className: piece.kind,
+      color: piece.color,
+      anchored: piece.anchored,
+      x: piece.x,
+      y: piece.y,
+      width: piece.width,
+      height: piece.height,
+      rotation: piece.rotation ?? 0,
+      script: piece.script,
+    })));
+    log('Exportado .rbxlx com ' + pieces.length + ' peca(s)');
+  };
 
-  const log = (message: string) => addConsoleMessage?.('info', message); const runScripts = () => { pieces.filter((piece) => piece.kind === 'Script').forEach((piece) => { const code = piece.script || ''; const prints = [...code.matchAll(/print\s*\(\s*(["'])(.*?)\1\s*\)/g)]; if (prints.length) prints.forEach((m) => log(m[2])); else if (code.trim()) log(piece.name + ': ' + code.trim()); }); }; const startPlay = () => { setPlaying(true); log('Play iniciado - WASD/setas para andar, Espaco para pular'); runScripts(); }; const saveNamedProject = () => { const name = projectName.trim(); if (!name) { log('Digite um nome para salvar o projeto'); return; } try { const all = JSON.parse(localStorage.getItem('doomengineide:projects') || '{}'); all[name] = { name, pieces, savedAt: new Date().toISOString() }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; try { const all = JSON.parse(localStorage.getItem('doomengineide:projects') || '{}'); const proj = all[name]; if (proj && Array.isArray(proj.pieces)) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } } catch { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => { try { return Object.keys(JSON.parse(localStorage.getItem('doomengineide:projects') || '{}')); } catch { return []; } }); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
+  const log = (message: string) => addConsoleMessage?.('info', message); const runScripts = () => { pieces.filter((piece) => piece.kind === 'Script').forEach((piece) => { const code = piece.script || ''; const prints = [...code.matchAll(/print\s*\(\s*(["'])(.*?)\1\s*\)/g)]; if (prints.length) prints.forEach((m) => log(m[2])); else if (code.trim()) log(piece.name + ': ' + code.trim()); }); }; const startPlay = () => { setPlaying(true); log('Play iniciado - WASD/setas para andar, Espaco para pular'); runScripts(); }; const saveNamedProject = () => { const name = projectName.trim().slice(0, 80); if (!name || ['__proto__', 'constructor', 'prototype'].includes(name)) { log('Digite um nome valido para salvar o projeto'); return; } try { const all = readSavedProjects(); all[name] = { name, pieces: sanitizePieces(pieces) }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; const proj = readSavedProjects()[name]; if (proj) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } else { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => Object.keys(readSavedProjects())); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
   const [previewPanelCollapsed, setPreviewPanelCollapsed] = useState(false);
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -119,9 +186,9 @@ const IDE = ({
     if (savedLayout) {
       try {
         const layout = JSON.parse(savedLayout);
-        setFilePanelCollapsed(layout.filePanelCollapsed);
-        setConsolePanelCollapsed(layout.consolePanelCollapsed);
-        setPreviewPanelCollapsed(layout.previewPanelCollapsed);
+        setFilePanelCollapsed(layout.filePanelCollapsed === true);
+        setConsolePanelCollapsed(layout.consolePanelCollapsed === true);
+        setPreviewPanelCollapsed(layout.previewPanelCollapsed === true);
       } catch (e) {
         console.error("Erro ao carregar layout:", e);
       }
@@ -142,7 +209,7 @@ const IDE = ({
   }));
 
   return (
-    <div className="h-[calc(100vh-56px)] w-full flex flex-col">
+    <div className="h-full min-h-0 w-full flex flex-col">
       <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
         <ResizablePanel 
           defaultSize={20} 
@@ -307,7 +374,7 @@ const IDE = ({
         </ResizablePanel>
       </ResizablePanelGroup>
       <section className="h-[62vh] min-h-[440px] shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '6px 8px' }} role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          </div>          <PlayControls playing={playing} onPlay={startPlay} onStop={() => setPlaying(false)} /><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '6px 8px' }} role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          </div>          <PlayControls playing={playing} onPlay={startPlay} onStop={() => setPlaying(false)} /><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><button type="button" onClick={exportRbxlx} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Exportar .rbxlx</button><button type="button" onClick={deleteSelectedPiece} disabled={!selectedPiece} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100 disabled:opacity-40">Apagar peça</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
         <div className="flex flex-1 min-h-0 overflow-x-auto">
           <Toolbox onAdd={addPiece} />
           {explorerOpen && <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />}

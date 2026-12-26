@@ -32,6 +32,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 interface HeaderProps {
   currentProject?: Project | null;
   currentCode?: string;
@@ -263,8 +266,8 @@ const Header = ({
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${currentProject?.name || 'Jogo DoomEngine'}</title>
-    <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.min.js"></script>
+    <title>${escapeHtml(currentProject?.name || 'Jogo DoomEngine')}</title>
+    <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.min.js" integrity="sha384-Rgss1L8i9eDWdg+57xucjIdb96ss5A5Ra57G4iyMMdsWAe2dSF0ZMTtpm8cTRQU7" crossorigin="anonymous"></script>
     <style>
         body { margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #111; }
         canvas { background: #000; max-width: 100%; max-height: 100vh; }
@@ -281,7 +284,7 @@ const Header = ({
         // ... (API implementation)
         
         // Run the Lua code
-        const luaCode = \`${currentCode.replace(/`/g, "\\`")}\`;
+        const luaCode = ${JSON.stringify(currentCode).replace(/</g, '\\u003c')};
         fengari.load(luaCode)();
         
         // Game loop implementation
@@ -295,7 +298,7 @@ const Header = ({
       const url = URL.createObjectURL(blob);
       
       // Nome do arquivo (usar nome do projeto ou padrão)
-      const fileName = currentProject ? `${currentProject.name.replace(/\s+/g, '_')}.html` : 'jogo_doomengine.html';
+      const fileName = currentProject ? `${currentProject.name.replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'jogo_doomengine'}.html` : 'jogo_doomengine.html';
       
       // Criar elemento de link e acionar o download
       const a = document.createElement('a');
@@ -316,14 +319,14 @@ const Header = ({
   };
 
   return (
-    <header className="border-b bg-card h-14 flex items-center px-4 justify-between">
+    <header className="border-b bg-card min-h-14 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 justify-between">
       <div className="flex items-center gap-2">
         <SidebarTrigger />
-        <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+        <h1 className="text-lg sm:text-xl font-bold whitespace-nowrap bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
           DoomEngine IDE
         </h1>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 [&>*]:shrink-0">
         <Button 
           size="sm" 
           variant="outline"
