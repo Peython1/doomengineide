@@ -80,7 +80,7 @@ const UserProfileButton = () => {
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" className="gap-2">
             <Avatar className="h-6 w-6">
-              <AvatarImage src={user.user_metadata?.avatar_url} alt={user.email} />
+              {typeof user.user_metadata?.avatar_url === 'string' && user.user_metadata.avatar_url.startsWith('https://') && (<AvatarImage src={user.user_metadata.avatar_url} alt={user.email} referrerPolicy="no-referrer" />)}
               <AvatarFallback>
                 {user.email?.charAt(0).toUpperCase()}
               </AvatarFallback>

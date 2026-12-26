@@ -25,7 +25,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
     
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
         
         if (error) throw error;
         
@@ -35,7 +35,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
         });
         onClose();
       } else {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password });
         
         if (error) throw error;
         
@@ -48,7 +48,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
     } catch (error) {
       toast({
         title: "Erro de autenticação",
-        description: (error as Error).message,
+        description: isLogin ? "Email ou senha incorretos. Confira e tente de novo." : "Não foi possível criar a conta. Confira o email e use uma senha com pelo menos 8 caracteres.",
         variant: "destructive",
       });
     } finally {
@@ -73,7 +73,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
             <Label htmlFor="email">Email</Label>
             <Input 
               id="email" 
-              type="email" 
+              type="email" autoComplete="email" maxLength={254} 
               value={email} 
               onChange={(e) => setEmail(e.target.value)} 
               required 
@@ -85,7 +85,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
             <Label htmlFor="password">Senha</Label>
             <Input 
               id="password" 
-              type="password" 
+              type="password" autoComplete={isLogin ? "current-password" : "new-password"} minLength={isLogin ? undefined : 8} maxLength={128} 
               value={password} 
               onChange={(e) => setPassword(e.target.value)} 
               required
@@ -101,7 +101,7 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
             <Button 
               type="button" 
               variant="link" 
-              onClick={() => setIsLogin(!isLogin)}
+              onClick={() => { setIsLogin(!isLogin); setPassword(""); }}
               className="mx-auto"
             >
               {isLogin ? 'Não tem uma conta? Cadastre-se' : 'Já tem uma conta? Entre'}

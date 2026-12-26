@@ -11,11 +11,29 @@ export interface Project {
   updated_at?: string;
 }
 
+function cleanProject(project: Project): Project | null {
+  const name = typeof project.name === 'string' ? project.name.trim().slice(0, 120) : '';
+  if (!name) return null;
+  const description = typeof project.description === 'string' ? project.description.slice(0, 500) : '';
+  const entries = Object.entries(project.content ?? {});
+  if (entries.length > 50) return null;
+  const content: Record<string, string> = {}; let total = 0;
+  for (const [file, text] of entries) {
+    if (!/^[A-Za-z0-9._-]{1,80}$/.test(file) || file.includes('..')) return null;
+    if (typeof text !== 'string' || text.length > 200000) return null;
+    total += text.length; if (total > 1000000) return null;
+    content[file] = text;
+  }
+  return { ...project, name, description, content };
+}
+
 export class ProjectService {
   /**
    * Cria um novo projeto
    */
   async createProject(project: Project): Promise<Project | null> {
+    const clean = cleanProject(project);
+    if (!clean) return null;
     try {
       const { data: user } = await supabase.auth.getUser();
       if (!user.user) return null;
@@ -24,9 +42,9 @@ export class ProjectService {
         .from('projects')
         .insert({
           user_id: user.user.id,
-          name: project.name,
-          description: project.description || '',
-          content: project.content
+          name: clean.name,
+          description: clean.description || '',
+          content: clean.content
         })
         .select()
         .single();
@@ -34,7 +52,6 @@ export class ProjectService {
       if (error) throw error;
       return data as Project;
     } catch (error) {
-      console.error('Error creating project:', error);
       return null;
     }
   }
@@ -43,6 +60,8 @@ export class ProjectService {
    * Atualiza um projeto existente
    */
   async updateProject(project: Project): Promise<Project | null> {
+    const clean = cleanProject(project);
+    if (!clean) return null;
     try {
       if (!project.id) return null;
       const { data: user } = await supabase.auth.getUser();
@@ -51,9 +70,9 @@ export class ProjectService {
       const { data, error } = await supabase
         .from('projects')
         .update({
-          name: project.name,
+          name: clean.name,
           description: project.description,
-          content: project.content,
+          content: clean.content,
           updated_at: new Date().toISOString()
         })
         .eq('id', project.id)
@@ -64,7 +83,6 @@ export class ProjectService {
       if (error) throw error;
       return data as Project;
     } catch (error) {
-      console.error('Error updating project:', error);
       return null;
     }
   }
@@ -81,12 +99,11 @@ export class ProjectService {
         .from('projects')
         .select('*')
         .eq('user_id', user.user.id)
-        .order('updated_at', { ascending: false });
+        .order('updated_at', { ascending: false }).limit(100);
       
       if (error) throw error;
       return data as Project[];
     } catch (error) {
-      console.error('Error fetching projects:', error);
       return [];
     }
   }
@@ -108,7 +125,6 @@ export class ProjectService {
       if (error) throw error;
       return data as Project;
     } catch (error) {
-      console.error('Error fetching project:', error);
       return null;
     }
   }
@@ -129,7 +145,6 @@ export class ProjectService {
       if (error) throw error;
       return true;
     } catch (error) {
-      console.error('Error deleting project:', error);
       return false;
     }
   }

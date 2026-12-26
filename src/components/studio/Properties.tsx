@@ -17,7 +17,7 @@ export default function Properties({ piece, onChange, className = '' }: Properti
       ) : (
         <>
           <label style={label}>Name</label>
-          <input style={input} value={piece.name} onChange={(e) => onChange({ ...piece, name: e.target.value })} />
+          <input style={input} maxLength={80} value={piece.name} onChange={(e) => onChange({ ...piece, name: e.target.value })} />
           <label style={label}>Color</label>
           <div style={{ display: 'flex', gap: 6 }}>
             <input type="color" value={piece.color} onChange={(e) => onChange({ ...piece, color: e.target.value })} />
@@ -37,7 +37,7 @@ export default function Properties({ piece, onChange, className = '' }: Properti
             <input type="checkbox" checked={piece.anchored} onChange={(e) => onChange({ ...piece, anchored: e.target.checked })} />
             Anchored
           </label>
-          {piece.kind === 'Script' && (<><label style={label}>Script (print)</label><textarea aria-label="Script" rows={6} value={piece.script ?? ''} onChange={(e) => onChange({ ...piece, script: e.target.value })} placeholder={'print("Ola do Script!")'} style={{ ...input, fontFamily: 'monospace', resize: 'vertical' }} /></>)}
+          {piece.kind === 'Script' && (<><label style={label}>Script (print)</label><textarea aria-label="Script" maxLength={20000} rows={6} value={piece.script ?? ''} onChange={(e) => onChange({ ...piece, script: e.target.value })} placeholder={'print("Ola do Script!")'} style={{ ...input, fontFamily: 'monospace', resize: 'vertical' }} /></>)}
 <p style={{ color: '#999' }}>{piece.kind} - {piece.width}x{piece.height}</p>
         </>
       )}

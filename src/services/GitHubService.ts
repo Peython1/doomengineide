@@ -70,6 +70,7 @@ export class GitHubService {
     
     try {
       const { message, files, branch = 'main' } = options;
+      if (!message?.trim() || message.length > 500 || !Array.isArray(files) || files.length === 0 || files.length > 50 || files.some((x) => typeof x.content !== 'string' || x.content.length > 1000000)) return { success: false, message: 'Commit recusado: mensagem ou arquivos fora dos limites.' };
       
       // Para cada arquivo no commit
       for (const file of files) {
@@ -90,7 +91,6 @@ export class GitHubService {
           const fileInfo = await fileInfoResponse.json();
           sha = fileInfo.sha;
         } else if (fileInfoResponse.status !== 404) {
-          console.error('Error fetching file info:', await fileInfoResponse.text());
           return { success: false, message: `Erro ao obter informações do arquivo: ${fileInfoResponse.status}` };
         }
         
@@ -121,16 +121,14 @@ export class GitHubService {
         );
         
         if (!response.ok) {
-          console.error('Error committing file:', await response.text());
-          return { success: false, message: `Erro ao fazer commit: ${response.status}` };
+          return { success: false, message: 'Erro ao fazer commit. Confira o token e o repositório.' };
         }
       }
       
       return { success: true, message: `Commit realizado com sucesso: ${message}` };
       
     } catch (error) {
-      console.error("Error committing changes:", error);
-      return { success: false, message: `Erro ao fazer commit: ${error}` };
+      return { success: false, message: 'Erro ao fazer commit. Confira o token e o repositório.' };
     }
   }
   
@@ -153,7 +151,6 @@ export class GitHubService {
       );
       
       if (!response.ok) {
-        console.error('Error fetching branches:', await response.text());
         return [];
       }
       
@@ -161,7 +158,6 @@ export class GitHubService {
       return branches.map((branch: any) => branch.name);
       
     } catch (error) {
-      console.error("Error getting branches:", error);
       return [];
     }
   }
@@ -187,7 +183,6 @@ export class GitHubService {
       );
       
       if (!refResponse.ok) {
-        console.error('Error fetching base branch:', await refResponse.text());
         return false;
       }
       
@@ -211,14 +206,12 @@ export class GitHubService {
       );
       
       if (!createResponse.ok) {
-        console.error('Error creating branch:', await createResponse.text());
         return false;
       }
       
       return true;
       
     } catch (error) {
-      console.error("Error creating branch:", error);
       return false;
     }
   }

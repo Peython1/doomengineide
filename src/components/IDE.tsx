@@ -99,9 +99,9 @@ const IDE = ({
   const [playing, setPlaying] = useState(false);
   const [tool, setTool] = useState<Tool>('Selecionar');
   const [view, setView] = useState<'studio' | 'codigo'>('studio');
-  useEffect(() => { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); }, [pieces]);
+  useEffect(() => { try { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); } catch {} }, [pieces]);
   const selectedPiece = pieces.find((piece) => piece.id === selectedId) ?? null;
-  const addPiece = (type: string) => {
+  const addPiece = (type: string) => { if (pieces.length >= 500) { log('Limite de 500 pecas atingido.'); return; }
     const kind = type === 'Spawn' ? 'SpawnLocation' : type;
     const count = pieces.filter((piece) => piece.name.startsWith(kind)).length;
     const colors: Record<string, string> = { Part: '#a3a2a5', SpawnLocation: '#c8c8c8', Script: '#7a5fd0', Model: '#4a90d9' };
@@ -138,7 +138,7 @@ const IDE = ({
     log('Exportado .rbxlx com ' + pieces.length + ' peca(s)');
   };
 
-  const log = (message: string) => addConsoleMessage?.('info', message); const runScripts = () => { pieces.filter((piece) => piece.kind === 'Script').forEach((piece) => { const code = piece.script || ''; const prints = [...code.matchAll(/print\s*\(\s*(["'])(.*?)\1\s*\)/g)]; if (prints.length) prints.forEach((m) => log(m[2])); else if (code.trim()) log(piece.name + ': ' + code.trim()); }); }; const startPlay = () => { setPlaying(true); log('Play iniciado - WASD/setas para andar, Espaco para pular'); runScripts(); }; const saveNamedProject = () => { const name = projectName.trim().slice(0, 80); if (!name || ['__proto__', 'constructor', 'prototype'].includes(name)) { log('Digite um nome valido para salvar o projeto'); return; } try { const all = readSavedProjects(); all[name] = { name, pieces: sanitizePieces(pieces) }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; const proj = readSavedProjects()[name]; if (proj) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } else { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => Object.keys(readSavedProjects())); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
+  const log = (message: string) => addConsoleMessage?.('info', message); const runScripts = () => { pieces.filter((piece) => piece.kind === 'Script').forEach((piece) => { const code = (piece.script || '').slice(0, 20000); const prints = [...code.matchAll(/print\s*\(\s*"([^"\r\n]{0,500})"\s*\)|print\s*\(\s*'([^'\r\n]{0,500})'\s*\)/g)].slice(0, 100); if (prints.length) prints.forEach((m) => log(m[2])); else if (code.trim()) log(piece.name + ': ' + code.trim()); }); }; const startPlay = () => { setPlaying(true); log('Play iniciado - WASD/setas para andar, Espaco para pular'); runScripts(); }; const saveNamedProject = () => { const name = projectName.trim().slice(0, 80); if (!name || ['__proto__', 'constructor', 'prototype'].includes(name)) { log('Digite um nome valido para salvar o projeto'); return; } try { const all = readSavedProjects(); if (!(name in all) && Object.keys(all).length >= 50) { log('Limite de 50 projetos neste navegador atingido.'); return; } all[name] = { name, pieces: sanitizePieces(pieces) }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; const proj = readSavedProjects()[name]; if (proj) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } else { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => Object.keys(readSavedProjects())); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
   const [previewPanelCollapsed, setPreviewPanelCollapsed] = useState(false);
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -191,7 +191,6 @@ const IDE = ({
         setConsolePanelCollapsed(layout.consolePanelCollapsed === true);
         setPreviewPanelCollapsed(layout.previewPanelCollapsed === true);
       } catch (e) {
-        console.error("Erro ao carregar layout:", e);
       }
     }
   }, []);

@@ -1,5 +1,5 @@
 
-import { lua, lauxlib, lualib } from 'fengari-web';
+import { lua, lauxlib, lualib, to_luastring } from 'fengari-web';
 
 export class LuaService {
   private L: any;
@@ -41,8 +41,7 @@ export class LuaService {
         args.push(lua.lua_tojsstring(L, i));
       }
       const text = args.join('\t');
-      this.consoleOutput.push(text);
-      console.log(`[Lua] ${text}`);
+      if (this.consoleOutput.length < 500) this.consoleOutput.push(text.slice(0, 2000));
       return 0;
     };
 
@@ -165,26 +164,27 @@ export class LuaService {
     lua.lua_setglobal(this.L, "love");
   }
 
-  public executeCode(code: string): { success: boolean, output: string[] } {
+  public executeCode(code: string): { success: boolean; output: string[] } {
     this.consoleOutput = [];
-
+    if (code.length > 200000) return { success: false, output: ['Erro: código muito grande (máximo 200000 caracteres)'] };
+    let hooks = 0;
     try {
-      const status = lauxlib.luaL_dostring(this.L, code);
-
+      lua.lua_sethook(this.L, () => { if (++hooks > 50) { lua.lua_pushstring(this.L, to_luastring('limite de execucao atingido (loop infinito?)')); lua.lua_error(this.L); } }, lua.LUA_MASKCOUNT, 100000);
+      const status = lauxlib.luaL_dostring(this.L, to_luastring(code));
       if (status !== lua.LUA_OK) {
         const errorMsg = lua.lua_tojsstring(this.L, -1);
         lua.lua_pop(this.L, 1);
-        this.consoleOutput.push(`Error: ${errorMsg}`);
+        if (this.consoleOutput.length < 500) this.consoleOutput.push(`Erro: ${String(errorMsg).slice(0, 2000)}`);
         return { success: false, output: this.consoleOutput };
       }
-
       return { success: true, output: this.consoleOutput };
     } catch (e) {
-      this.consoleOutput.push(`Runtime error: ${e}`);
+      if (this.consoleOutput.length < 500) this.consoleOutput.push(`Runtime error: ${String(e).slice(0, 2000)}`);
       return { success: false, output: this.consoleOutput };
+    } finally {
+      lua.lua_sethook(this.L, null, 0, 0);
     }
   }
-
   public resetState() {
     // Clean up and re-initialize
     lua.lua_close(this.L);

@@ -67,7 +67,7 @@ const CodeEditor = ({ code, onCodeChange }: CodeEditorProps) => {
           '  ' +
           content.substring(selectionEnd);
         
-        onCodeChange(newContent);
+        onCodeChange(newContent.slice(0, 200000));
         
         // Ajustar a posição do cursor após a inserção
         setTimeout(() => {
@@ -96,7 +96,7 @@ const CodeEditor = ({ code, onCodeChange }: CodeEditorProps) => {
           '\n' + indent +
           content.substring(selectionStart);
         
-        onCodeChange(newContent);
+        onCodeChange(newContent.slice(0, 200000));
         
         // Ajustar a posição do cursor após a inserção
         setTimeout(() => {
@@ -109,7 +109,7 @@ const CodeEditor = ({ code, onCodeChange }: CodeEditorProps) => {
 
   const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
     const target = e.target as HTMLDivElement;
-    onCodeChange(target.innerText);
+    onCodeChange(target.innerText.slice(0, 200000));
   };
 
   // Funções auxiliares para manipular a seleção
@@ -195,6 +195,7 @@ const CodeEditor = ({ code, onCodeChange }: CodeEditorProps) => {
               suppressContentEditableWarning={true}
               onInput={handleInput}
               onKeyDown={handleKeyDown}
+              onPaste={(e) => { e.preventDefault(); const text = e.clipboardData.getData('text/plain').slice(0, 200000); document.execCommand('insertText', false, text); }}
               style={{ outline: 'none', whiteSpace: 'pre-wrap' }}
             >
               {code}

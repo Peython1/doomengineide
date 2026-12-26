@@ -86,7 +86,7 @@ ${colorConfig
     const color =
       itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
       itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    return color && /^[a-zA-Z0-9_-]+$/.test(key) && /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9\s.,%]+\)|hsla?\([0-9\s.,%]+\)|var\(--[a-zA-Z0-9_-]+\))$/.test(color.trim()) ? `  --color-${key}: ${color.trim()};` : null
   })
   .join("\n")}
 }

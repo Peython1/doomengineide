@@ -71,7 +71,6 @@ const GamePreview = ({ onCanvasRef, isRunning = false, onRefresh }: GamePreviewP
     
     if (canvas.requestFullscreen) {
       canvas.requestFullscreen().catch(err => {
-        console.error(`Erro ao entrar em tela cheia: ${err.message}`);
       });
     } else if ((canvas as any).webkitRequestFullscreen) {
       (canvas as any).webkitRequestFullscreen();

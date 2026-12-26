@@ -64,7 +64,6 @@ const Index = () => {
         await createNewProject();
       }
     } catch (error) {
-      console.error("Erro ao carregar último projeto:", error);
       addConsoleMessage('error', `Erro ao carregar último projeto: ${error}`);
     } finally {
       setIsLoading(false);
@@ -105,7 +104,6 @@ const Index = () => {
       });
       
     } catch (error) {
-      console.error("Erro ao executar código:", error);
       addConsoleMessage('error', `Erro ao executar código: ${error}`);
     } finally {
       setTimeout(() => setIsRunning(false), 300); // Pequeno delay para feedback visual
@@ -159,7 +157,6 @@ const Index = () => {
         await createNewProject();
       }
     } catch (error) {
-      console.error("Erro ao salvar projeto:", error);
       toast({
         title: "Erro",
         description: "Falha ao salvar projeto.",
@@ -201,7 +198,6 @@ const Index = () => {
         throw new Error('Falha ao criar novo projeto');
       }
     } catch (error) {
-      console.error("Erro ao criar novo projeto:", error);
       toast({
         title: "Erro",
         description: "Falha ao criar novo projeto.",
@@ -231,7 +227,6 @@ const Index = () => {
         description: `Projeto "${project.name}" carregado com sucesso.`,
       });
     } catch (error) {
-      console.error("Erro ao carregar projeto:", error);
       toast({
         title: "Erro",
         description: "Falha ao carregar projeto.",
@@ -283,7 +278,6 @@ const Index = () => {
         throw new Error(result.message || "Erro ao fazer commit");
       }
     } catch (error) {
-      console.error("Erro ao enviar commit:", error);
       toast({
         title: "Erro",
         description: "Ocorreu um erro ao tentar fazer o commit.",
@@ -313,6 +307,8 @@ const Index = () => {
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${escapeHtml(currentProject?.name || 'Jogo DoomEngine')}</title>
     <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.min.js" integrity="sha384-Rgss1L8i9eDWdg+57xucjIdb96ss5A5Ra57G4iyMMdsWAe2dSF0ZMTtpm8cTRQU7" crossorigin="anonymous"></script>
@@ -512,7 +508,6 @@ const Index = () => {
         });
       }
     } catch (error) {
-      console.error("Erro na depuração:", error);
       addConsoleMessage('error', `Erro na depuração: ${error}`);
     }
   };

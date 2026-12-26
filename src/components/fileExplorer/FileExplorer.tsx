@@ -97,7 +97,7 @@ const FileExplorer = ({ currentProject, onFileSelect }: FileExplorerProps) => {
       type: 'file',
       extension: 'lua',
       content: `function love.conf(t)
-  t.title = "${project.name || 'Jogo DoomEngine'}"
+  t.title = ${JSON.stringify(project.name || 'Jogo DoomEngine')}
   t.version = "0.1.0"
   t.window.width = 800
   t.window.height = 600
