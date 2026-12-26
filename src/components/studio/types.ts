@@ -8,4 +8,7 @@ export interface Piece {
   y: number;
   width: number;
   height: number;
+  rotation?: number;
 }
+
+export type Tool = "Selecionar" | "Mover" | "Girar" | "Escalar";

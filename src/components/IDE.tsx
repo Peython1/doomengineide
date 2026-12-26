@@ -13,8 +13,8 @@ import Explorer from './studio/Explorer';
 import Properties from './studio/Properties';
 import Viewport from './studio/Viewport';
 import Toolbox from './studio/Toolbox';
-import { MobileLayout } from "./studio/MobileLayout";
-import type { Piece } from './studio/types';
+import PlayControls from './studio/PlayControls';
+import type { Piece, Tool } from './studio/types';
 import FileExplorer from './fileExplorer/FileExplorer';
 import { Button } from '@/components/ui/button';
 import { Settings, Maximize2, Minimize2, Code, Folder } from 'lucide-react';
@@ -45,12 +45,14 @@ const IDE = ({
 }: IDEProps) => {
   // Estado para controlar o layout dos painéis
   const [filePanelCollapsed, setFilePanelCollapsed] = useState(false);
-  const [pieces, setPieces] = useState<Piece[]>([
+  const [pieces, setPieces] = useState<Piece[]>(() => { try { const saved = localStorage.getItem('doomengine-pieces'); const parsed = saved ? JSON.parse(saved) : null; if (Array.isArray(parsed) && parsed.length) return parsed.map((piece: Piece) => ({ rotation: 0, ...piece })); } catch { /* pecas iniciais */ } return [
     { id: 'baseplate', name: 'Baseplate', kind: 'Part', color: '#5b8c5a', anchored: true, x: 10, y: 230, width: 300, height: 50 },
     { id: 'spawnlocation', name: 'SpawnLocation', kind: 'SpawnLocation', color: '#c8c8c8', anchored: true, x: 120, y: 170, width: 80, height: 60 },
-  ]);
+  ]; })
   const [selectedId, setSelectedId] = useState<string | null>('baseplate');
   const [playing, setPlaying] = useState(false);
+  const [tool, setTool] = useState<Tool>('Selecionar');
+  useEffect(() => { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); }, [pieces]);
   const selectedPiece = pieces.find((piece) => piece.id === selectedId) ?? null;
   const addPiece = (type: string) => {
     const kind = type === 'Spawn' ? 'SpawnLocation' : type;
@@ -61,7 +63,7 @@ const IDE = ({
       name: count === 0 ? kind : kind + (count + 1),
       kind, color: colors[kind] ?? '#a3a2a5', anchored: false,
       x: 20 + ((pieces.length * 30) % 180), y: 30 + ((pieces.length * 24) % 120),
-      width: 80, height: 50,
+      width: 80, height: 50, rotation: 0,
     };
     setPieces((prev) => [...prev, piece]);
     setSelectedId(piece.id);
@@ -304,14 +306,15 @@ const IDE = ({
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
-      <MobileLayout
-        viewport={<Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} />}
-        properties={<Properties piece={selectedPiece} onChange={updatePiece} />}
-        explorer={<Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />}
-        toolbox={<Toolbox onAdd={addPiece} />}
-        playing={playing}
-        onTogglePlay={() => setPlaying((value) => !value)}
-      />
+      <section className="h-72 shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '6px 8px' }} role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          </div>          <PlayControls playing={playing} onPlay={() => setPlaying(true)} onStop={() => setPlaying(false)} />
+        <div className="flex-1 grid grid-cols-2 lg:grid-cols-4 min-h-0">
+          <Toolbox onAdd={addPiece} />
+          <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />
+          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} tool={tool} onChange={updatePiece} />
+          <Properties piece={selectedPiece} onChange={updatePiece} />
+        </div>
+      </section>
     </div>
   );
 };
