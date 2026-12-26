@@ -98,6 +98,7 @@ const IDE = ({
   const [selectedId, setSelectedId] = useState<string | null>('baseplate');
   const [playing, setPlaying] = useState(false);
   const [tool, setTool] = useState<Tool>('Selecionar');
+  const [view, setView] = useState<'studio' | 'codigo'>('studio');
   useEffect(() => { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); }, [pieces]);
   const selectedPiece = pieces.find((piece) => piece.id === selectedId) ?? null;
   const addPiece = (type: string) => {
@@ -210,6 +211,16 @@ const IDE = ({
 
   return (
     <div className="h-full min-h-0 w-full flex flex-col">
+      <div className="flex items-center gap-1 border-b border-border bg-background px-2 py-1" role="tablist" aria-label="Área da IDE">
+        {([['studio', 'Studio'], ['codigo', 'Código']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
+            className={`rounded px-3 py-1 text-sm font-medium ${view === id ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-200'}`}>
+            {label}
+          </button>
+        ))}
+        <span className="ml-2 hidden text-xs text-zinc-400 sm:inline">{view === 'studio' ? 'Monte o jogo: Toolbox, Explorer, Viewport e Properties' : 'Editor Lua, console e prévia'}</span>
+      </div>
+      <div className={view === 'codigo' ? 'flex flex-1 min-h-0' : 'hidden'}>
       <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
         <ResizablePanel 
           defaultSize={20} 
@@ -373,13 +384,14 @@ const IDE = ({
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
-      <section className="h-[62vh] min-h-[440px] shrink-0 border-t border-border bg-background flex flex-col overflow-hidden">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '6px 8px' }} role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          </div>          <PlayControls playing={playing} onPlay={startPlay} onStop={() => setPlaying(false)} /><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><button type="button" onClick={exportRbxlx} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Exportar .rbxlx</button><button type="button" onClick={deleteSelectedPiece} disabled={!selectedPiece} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100 disabled:opacity-40">Apagar peça</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
-        <div className="flex flex-1 min-h-0 overflow-x-auto">
-          <Toolbox onAdd={addPiece} />
-          {explorerOpen && <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} />}
-          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} tool={tool} onChange={updatePiece} />
-          {propertiesOpen && <Properties piece={selectedPiece} onChange={updatePiece} />}
+      </div>
+      <section className={view === 'studio' ? 'flex flex-1 min-h-0 flex-col overflow-hidden bg-background' : 'hidden'}>
+        <div className="flex flex-wrap items-center gap-1.5 px-2 pt-1.5" role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          <PlayControls playing={playing} onPlay={startPlay} onStop={() => setPlaying(false)} /></div><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><button type="button" onClick={exportRbxlx} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Exportar .rbxlx</button><button type="button" onClick={deleteSelectedPiece} disabled={!selectedPiece} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100 disabled:opacity-40">Apagar peça</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
+        <div className="flex flex-1 min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+          <Toolbox onAdd={addPiece} className="order-2 w-full shrink-0 lg:order-1 lg:w-[180px] lg:overflow-y-auto" />
+          {explorerOpen && <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} className="order-3 w-full shrink-0 lg:order-2 lg:w-[190px]" />}
+          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} tool={tool} onChange={updatePiece} className="order-1 h-[46dvh] w-full shrink-0 lg:order-3 lg:h-auto lg:w-auto lg:flex-1" />
+          {propertiesOpen && <Properties piece={selectedPiece} onChange={updatePiece} className="order-4 w-full shrink-0 lg:w-[220px]" />}
         </div>
       </section>
     </div>

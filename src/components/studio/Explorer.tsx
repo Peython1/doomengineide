@@ -6,9 +6,9 @@ interface ExplorerProps {
   onSelect: (id: string) => void;
 }
 
-export default function Explorer({ pieces, selectedId, onSelect }: ExplorerProps) {
+export default function Explorer({ pieces, selectedId, onSelect, className = '' }: ExplorerProps & { className?: string }) {
   return (
-    <aside style={{ background: '#252526', color: '#ddd', fontFamily: 'sans-serif', fontSize: 13, padding: 8, minWidth: 180, overflowY: 'auto' }}>
+    <aside className={className} style={{ background: '#252526', color: '#ddd', fontFamily: 'sans-serif', fontSize: 13, padding: 8, overflowY: 'auto' }}>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>Explorer</div>
       <div>▾ Workspace</div>
       {pieces.map((piece) => (

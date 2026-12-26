@@ -27,7 +27,7 @@ function drawCharacter(ctx: CanvasRenderingContext2D, cx: number, feetY: number)
   ctx.fillRect(cx - 4, feetY - 56, 8, 2);
 }
 
-export default function Viewport({ pieces, selectedId, onSelect, playing, tool = 'Selecionar', onChange }: ViewportProps) {
+export default function Viewport({ pieces, selectedId, onSelect, playing, tool = 'Selecionar', onChange, className = '' }: ViewportProps & { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<{ piece: Piece; startX: number; startY: number } | null>(null);
 
@@ -134,7 +134,7 @@ export default function Viewport({ pieces, selectedId, onSelect, playing, tool =
   };
   const endDrag = () => { dragRef.current = null; };
   return (
-    <section style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', background: '#1e1e1e', color: '#ddd', fontFamily: 'sans-serif', minWidth: 320 }}>
+    <section className={className} style={{ position: 'relative', display: 'flex', flexDirection: 'column', background: '#1e1e1e', color: '#ddd', fontFamily: 'sans-serif', minWidth: 0 }}>
       <div style={{ padding: 6, fontSize: 13, fontWeight: 700 }}>Viewport{playing ? ' - Playing' : ''}</div>
       <canvas ref={canvasRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} style={{ flex: 1, width: '100%', minHeight: 320, display: 'block', cursor: tool === 'Selecionar' ? 'pointer' : 'grab', touchAction: 'none' }} />
     {playing && (<div style={{ position: 'absolute', left: 8, right: 8, bottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none' }}><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 44px)', gap: 4 }}><span /><button type="button" aria-label="Mover para cima" style={touchBtn} {...press('up')}>▲</button><span /><button type="button" aria-label="Mover para esquerda" style={touchBtn} {...press('left')}>◀</button><button type="button" aria-label="Mover para baixo" style={touchBtn} {...press('down')}>▼</button><button type="button" aria-label="Mover para direita" style={touchBtn} {...press('right')}>▶</button></div><button type="button" aria-label="Pular" style={{ ...touchBtn, width: 60, height: 60, fontSize: 12, fontWeight: 700 }} onPointerDown={(e) => { e.preventDefault(); jump(); }}>Pular</button></div>)}</section>

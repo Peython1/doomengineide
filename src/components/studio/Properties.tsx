@@ -8,9 +8,9 @@ interface PropertiesProps {
 const label = { display: 'block', marginTop: 10, marginBottom: 4 } as const;
 const input = { width: '100%', boxSizing: 'border-box', background: '#3c3c3c', color: '#fff', border: '1px solid #555', padding: 4 } as const;
 
-export default function Properties({ piece, onChange }: PropertiesProps) {
+export default function Properties({ piece, onChange, className = '' }: PropertiesProps & { className?: string }) {
   return (
-    <aside style={{ background: '#252526', color: '#ddd', fontFamily: 'sans-serif', fontSize: 13, padding: 8, minWidth: 200, overflowY: 'auto' }}>
+    <aside className={className} style={{ background: '#252526', color: '#ddd', fontFamily: 'sans-serif', fontSize: 13, padding: 8, overflowY: 'auto' }}>
       <div style={{ fontWeight: 700 }}>Properties</div>
       {!piece ? (
         <p>Nenhuma peca selecionada</p>

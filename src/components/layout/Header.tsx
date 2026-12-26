@@ -319,14 +319,14 @@ const Header = ({
   };
 
   return (
-    <header className="border-b bg-card min-h-14 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 justify-between">
+    <header className="border-b bg-card h-14 flex flex-nowrap items-center gap-2 px-3 overflow-x-auto [&>*]:shrink-0">
       <div className="flex items-center gap-2">
         <SidebarTrigger />
         <h1 className="text-lg sm:text-xl font-bold whitespace-nowrap bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
           DoomEngine IDE
         </h1>
       </div>
-      <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 [&>*]:shrink-0">
+      <div className="flex items-center gap-2 [&>*]:shrink-0">
         <Button 
           size="sm" 
           variant="outline"
