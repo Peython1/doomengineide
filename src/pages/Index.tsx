@@ -152,7 +152,25 @@ const Index = () => {
           throw new Error('Falha ao salvar projeto');
         }
       }
-      // Se não existe, cria um novo
+      // Se não existe, cria um novo mantendo o código do editor
+      else if (currentCode.trim()) {
+        const created = await projectService.createProject({
+          name: "Meu Primeiro Jogo",
+          description: "",
+          content: { 'main.lua': currentCode }
+        });
+        if (created) {
+          setCurrentProject(created);
+          addConsoleMessage('info', 'Projeto salvo');
+          toast({
+            title: "Projeto salvo",
+            description: `Projeto "${created.name}" salvo com sucesso.`,
+          });
+        } else {
+          throw new Error('Falha ao salvar projeto');
+        }
+      }
+      // Editor vazio: cria o projeto de exemplo
       else {
         await createNewProject();
       }
