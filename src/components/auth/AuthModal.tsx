@@ -35,7 +35,11 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
         });
         onClose();
       } else {
-        const { error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password });
+        const { error } = await supabase.auth.signUp({
+          email: email.trim().toLowerCase(),
+          password,
+          options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` },
+        });
         
         if (error) throw error;
         
@@ -49,6 +53,30 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
       toast({
         title: "Erro de autenticação",
         description: isLogin ? "Email ou senha incorretos. Confira e tente de novo." : "Não foi possível criar a conta. Confira o email e use uma senha com pelo menos 8 caracteres.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim().toLowerCase(),
+        options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` },
+      });
+      if (error) throw error;
+      toast({
+        title: "Email reenviado",
+        description: "Abra o link mais recente na sua caixa de entrada para confirmar a conta.",
+      });
+    } catch {
+      toast({
+        title: "Erro",
+        description: "Não foi possível reenviar o email de confirmação. Tente novamente.",
         variant: "destructive",
       });
     } finally {
@@ -98,6 +126,15 @@ const AuthModal = ({ isOpen, onClose }: AuthModalProps) => {
               {loading ? 'Processando...' : isLogin ? 'Entrar' : 'Criar conta'}
             </Button>
             
+            <Button
+              type="button"
+              variant="link"
+              onClick={handleResend}
+              disabled={loading || !email.trim()}
+              className="text-muted-foreground"
+            >
+              Reenviar email de confirmação
+            </Button>
             <Button 
               type="button" 
               variant="link" 
