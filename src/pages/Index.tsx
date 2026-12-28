@@ -45,6 +45,46 @@ const Index = () => {
     checkAuth();
   }, []);
 
+  // Pecas do Studio: salvam junto do codigo no projeto da nuvem
+  // (content['studio.json']) e voltam ao abrir o projeto em qualquer aparelho.
+  // O dono local (doomengine-pieces-owner) impede as pecas de um projeto
+  // vazarem para outro projeto antigo ou novo, que ainda nao tem studio.json.
+  const defaultPieces = JSON.stringify([
+    { id: 'baseplate', name: 'Baseplate', kind: 'Part', color: '#5b8c5a', anchored: true, x: 10, y: 230, width: 300, height: 50 },
+    { id: 'spawnlocation', name: 'SpawnLocation', kind: 'SpawnLocation', color: '#c8c8c8', anchored: true, x: 120, y: 170, width: 80, height: 60 },
+  ]);
+  const readLocalPieces = (): string => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('doomengine-pieces') || '[]');
+      return Array.isArray(parsed) ? JSON.stringify(parsed.slice(0, 500)) : '[]';
+    } catch { return '[]'; }
+  };
+  const setLocalPieces = (next: string, projectId?: string) => {
+    const previous = localStorage.getItem('doomengine-pieces');
+    if (previous && previous !== '[]' && previous !== next) {
+      try { localStorage.setItem('doomengine-pieces-backup', previous); } catch { /* sem espaco: segue */ }
+    }
+    localStorage.setItem('doomengine-pieces', next);
+    try {
+      if (projectId) localStorage.setItem('doomengine-pieces-owner', projectId);
+    } catch { /* segue sem dono */ }
+    window.dispatchEvent(new CustomEvent('doomengine:cloud-pieces', { detail: JSON.parse(next) }));
+  };
+  const applyCloudPieces = (content?: Record<string, string>, projectId?: string) => {
+    const raw = content?.['studio.json'];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) { setLocalPieces(JSON.stringify(parsed.slice(0, 500)), projectId); return; }
+      } catch { /* studio.json invalido: trata como projeto antigo */ }
+    }
+    try {
+      const owner = localStorage.getItem('doomengine-pieces-owner');
+      if (projectId && owner && owner !== projectId) setLocalPieces(defaultPieces, projectId);
+      else if (projectId) localStorage.setItem('doomengine-pieces-owner', projectId);
+    } catch { /* mantem as pecas locais */ }
+  };
+
   // Carregar o último projeto do usuário
   const loadLastProject = async () => {
     try {
@@ -57,6 +97,7 @@ const Index = () => {
         if (projects[0].content && projects[0].content['main.lua']) {
           setCurrentCode(projects[0].content['main.lua']);
         }
+        applyCloudPieces(projects[0].content, projects[0].id);
         
         addConsoleMessage('info', `Projeto "${projects[0].name}" carregado`);
       } else {
@@ -135,7 +176,8 @@ const Index = () => {
           ...currentProject,
           content: { 
             ...currentProject.content,
-            'main.lua': currentCode 
+            'main.lua': currentCode,
+            'studio.json': readLocalPieces()
           }
         };
         
@@ -143,6 +185,7 @@ const Index = () => {
         
         if (result) {
           setCurrentProject(result);
+          try { if (result.id) localStorage.setItem('doomengine-pieces-owner', result.id); } catch { /* segue */ }
           addConsoleMessage('info', `Projeto "${result.name}" salvo`);
           toast({
             title: "Projeto salvo",
@@ -157,10 +200,11 @@ const Index = () => {
         const created = await projectService.createProject({
           name: "Meu Primeiro Jogo",
           description: "",
-          content: { 'main.lua': currentCode }
+          content: { 'main.lua': currentCode, 'studio.json': readLocalPieces() }
         });
         if (created) {
           setCurrentProject(created);
+          try { if (created.id) localStorage.setItem('doomengine-pieces-owner', created.id); } catch { /* segue */ }
           addConsoleMessage('info', 'Projeto salvo');
           toast({
             title: "Projeto salvo",
@@ -206,6 +250,7 @@ const Index = () => {
         if (newProject.content && newProject.content['main.lua']) {
           setCurrentCode(newProject.content['main.lua']);
         }
+        applyCloudPieces(newProject.content, newProject.id);
         
         addConsoleMessage('info', `Novo projeto "${newProject.name}" criado`);
         toast({
@@ -238,6 +283,7 @@ const Index = () => {
       } else {
         setCurrentCode('');
       }
+      applyCloudPieces(project.content, project.id);
       
       addConsoleMessage('info', `Projeto "${project.name}" carregado`);
       toast({

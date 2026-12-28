@@ -91,7 +91,7 @@ const IDE = ({
 }: IDEProps) => {
   // Estado para controlar o layout dos painéis
   const [filePanelCollapsed, setFilePanelCollapsed] = useState(false);
-  const [pieces, setPieces] = useState<Piece[]>(() => { try { const saved = localStorage.getItem('doomengine-pieces'); const parsed = saved ? JSON.parse(saved) : null; const clean = sanitizePieces(parsed); if (clean.length) return clean; } catch { /* pecas iniciais */ } return [
+  const [pieces, setPieces] = useState<Piece[]>(() => { try { const saved = localStorage.getItem('doomengine-pieces'); const parsed = saved ? JSON.parse(saved) : null; if (Array.isArray(parsed)) return sanitizePieces(parsed); } catch { /* pecas iniciais */ } return [
     { id: 'baseplate', name: 'Baseplate', kind: 'Part', color: '#5b8c5a', anchored: true, x: 10, y: 230, width: 300, height: 50 },
     { id: 'spawnlocation', name: 'SpawnLocation', kind: 'SpawnLocation', color: '#c8c8c8', anchored: true, x: 120, y: 170, width: 80, height: 60 },
   ]; })
@@ -100,6 +100,16 @@ const IDE = ({
   const [tool, setTool] = useState<Tool>('Selecionar');
   const [view, setView] = useState<'studio' | 'codigo'>('studio');
   useEffect(() => { try { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); } catch {} }, [pieces]);
+  useEffect(() => {
+    const onCloudPieces = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!Array.isArray(detail)) return;
+      const clean = sanitizePieces(detail);
+      setPieces(clean); setSelectedId(clean[0]?.id ?? null);
+    };
+    window.addEventListener('doomengine:cloud-pieces', onCloudPieces);
+    return () => window.removeEventListener('doomengine:cloud-pieces', onCloudPieces);
+  }, []);
   const selectedPiece = pieces.find((piece) => piece.id === selectedId) ?? null;
   const addPiece = (type: string) => { if (pieces.length >= 500) { log('Limite de 500 pecas atingido.'); return; }
     const kind = type === 'Spawn' ? 'SpawnLocation' : type;
