@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Project } from '@/services/ProjectService';
 import { luaService } from '@/services/LuaService';
 import { exportToRbxlx } from '@/services/ExportService';
+import { ScriptRuntime } from '@/services/ScriptRuntime';
 
 // Dados salvos no navegador podem estar corrompidos ou adulterados: valida
 // tudo que volta do localStorage antes de usar (tipo, cor, numeros, tamanhos).
@@ -97,9 +98,12 @@ const IDE = ({
   ]; })
   const [selectedId, setSelectedId] = useState<string | null>('baseplate');
   const [playing, setPlaying] = useState(false);
+  const piecesRef = useRef<Piece[]>([]);
+  const runtimeRef = useRef<ScriptRuntime | null>(null);
+  const snapshotRef = useRef<Piece[] | null>(null);
   const [tool, setTool] = useState<Tool>('Selecionar');
   const [view, setView] = useState<'studio' | 'codigo'>('studio');
-  useEffect(() => { try { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); } catch {} }, [pieces]);
+  useEffect(() => { piecesRef.current = pieces; try { localStorage.setItem('doomengine-pieces', JSON.stringify(pieces)); } catch {} }, [pieces]);
   useEffect(() => {
     const onCloudPieces = (event: Event) => {
       const detail = (event as CustomEvent).detail;
@@ -120,7 +124,7 @@ const IDE = ({
       name: count === 0 ? kind : kind + (count + 1),
       kind, color: colors[kind] ?? '#a3a2a5', anchored: false,
       x: 20 + ((pieces.length * 30) % 180), y: 30 + ((pieces.length * 24) % 120),
-      width: 80, height: 50, rotation: 0, script: kind === 'Script' ? 'print("Ola do Script!")' : undefined,
+      width: 80, height: 50, rotation: 0, script: kind === 'Script' ? 'local bloco = workspace:FindFirstChild("Part")\nprint("Ola do Script!")\nif bloco then\n  bloco.Touched:Connect(function(hit)\n    bloco.Color = Color3.fromRGB(255, 0, 0)\n    print("Tocou no bloco!")\n  end)\nend' : undefined,
     };
     setPieces((prev) => [...prev, piece]);
     setSelectedId(piece.id);
@@ -148,7 +152,28 @@ const IDE = ({
     log('Exportado .rbxlx com ' + pieces.length + ' peca(s)');
   };
 
-  const log = (message: string) => addConsoleMessage?.('info', message); const runScripts = () => { pieces.filter((piece) => piece.kind === 'Script').forEach((piece) => { const code = (piece.script || '').slice(0, 20000); const prints = [...code.matchAll(/print\s*\(\s*"([^"\r\n]{0,500})"\s*\)|print\s*\(\s*'([^'\r\n]{0,500})'\s*\)/g)].slice(0, 100); if (prints.length) prints.forEach((m) => log(m[2])); else if (code.trim()) log(piece.name + ': ' + code.trim()); }); }; const startPlay = () => { setPlaying(true); log('Play iniciado - WASD/setas para andar, Espaco para pular'); runScripts(); }; const saveNamedProject = () => { const name = projectName.trim().slice(0, 80); if (!name || ['__proto__', 'constructor', 'prototype'].includes(name)) { log('Digite um nome valido para salvar o projeto'); return; } try { const all = readSavedProjects(); if (!(name in all) && Object.keys(all).length >= 50) { log('Limite de 50 projetos neste navegador atingido.'); return; } all[name] = { name, pieces: sanitizePieces(pieces) }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; const proj = readSavedProjects()[name]; if (proj) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } else { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => Object.keys(readSavedProjects())); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
+  const log = (message: string) => addConsoleMessage?.('info', message); const startPlay = () => {
+    snapshotRef.current = piecesRef.current;
+    setPlaying(true);
+    log('Play iniciado - WASD/setas para andar, Espaco para pular');
+    const runtime = new ScriptRuntime({
+      log,
+      getPieces: () => piecesRef.current,
+      updatePiece: (id, patch) => setPieces((prev) => { const next = prev.map((piece) => (piece.id === id ? { ...piece, ...patch } : piece)); piecesRef.current = next; return next; }),
+      addPiece: (piece) => setPieces((prev) => { const next = [...prev, piece]; piecesRef.current = next; return next; }),
+      removePiece: (id) => setPieces((prev) => { const next = prev.filter((piece) => piece.id !== id); piecesRef.current = next; return next; }),
+    });
+    runtimeRef.current = runtime;
+    piecesRef.current.filter((piece) => piece.kind === 'Script').forEach((piece) => runtime.runScript(piece));
+  };
+  const stopPlay = () => {
+    runtimeRef.current?.dispose();
+    runtimeRef.current = null;
+    setPlaying(false);
+    if (snapshotRef.current) { setPieces(snapshotRef.current); piecesRef.current = snapshotRef.current; snapshotRef.current = null; }
+    log('Play parado - lugar restaurado como estava antes do Play');
+  };
+  const saveNamedProject = () => { const name = projectName.trim().slice(0, 80); if (!name || ['__proto__', 'constructor', 'prototype'].includes(name)) { log('Digite um nome valido para salvar o projeto'); return; } try { const all = readSavedProjects(); if (!(name in all) && Object.keys(all).length >= 50) { log('Limite de 50 projetos neste navegador atingido.'); return; } all[name] = { name, pieces: sanitizePieces(pieces) }; localStorage.setItem('doomengineide:projects', JSON.stringify(all)); setSavedProjects(Object.keys(all)); log('Projeto salvo: ' + name); } catch { log('Erro ao salvar projeto'); } }; const openNamedProject = (name: string) => { if (!name) return; const proj = readSavedProjects()[name]; if (proj) { setPieces(proj.pieces); setSelectedId(proj.pieces[0]?.id ?? null); setProjectName(name); setPlaying(false); log('Projeto aberto: ' + name); } else { log('Erro ao abrir projeto'); } }; const [explorerOpen, setExplorerOpen] = useState(true); const [propertiesOpen, setPropertiesOpen] = useState(true); const [projectName, setProjectName] = useState(''); const [savedProjects, setSavedProjects] = useState<string[]>(() => Object.keys(readSavedProjects())); const [consolePanelCollapsed, setConsolePanelCollapsed] = useState(false);
   const [previewPanelCollapsed, setPreviewPanelCollapsed] = useState(false);
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -395,11 +420,11 @@ const IDE = ({
       </ResizablePanelGroup>
       </div>
       <section className={view === 'studio' ? 'flex flex-1 min-h-0 flex-col overflow-hidden bg-background' : 'hidden'}>
-        <div className="flex flex-wrap items-center gap-1.5 px-2 pt-1.5" role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          <PlayControls playing={playing} onPlay={startPlay} onStop={() => setPlaying(false)} /></div><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><button type="button" onClick={exportRbxlx} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Exportar .rbxlx</button><button type="button" onClick={deleteSelectedPiece} disabled={!selectedPiece} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100 disabled:opacity-40">Apagar peça</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
+        <div className="flex flex-wrap items-center gap-1.5 px-2 pt-1.5" role='toolbar' aria-label='Ferramentas'>            {(['Selecionar', 'Mover', 'Girar', 'Escalar'] as Tool[]).map((t) => (              <button key={t} type='button' aria-pressed={tool === t} onClick={() => setTool(t)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #333', background: tool === t ? '#2563eb' : '#1a1a1a', color: '#fff', cursor: 'pointer' }}>{t}</button>            ))}          <PlayControls playing={playing} onPlay={startPlay} onStop={stopPlay} /></div><div className="flex flex-wrap items-center gap-2 px-3 py-1"><input aria-label="Nome do projeto" placeholder="Nome do projeto" value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100" /><button type="button" onClick={saveNamedProject} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Salvar projeto</button><button type="button" onClick={exportRbxlx} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">Exportar .rbxlx</button><button type="button" onClick={deleteSelectedPiece} disabled={!selectedPiece} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100 disabled:opacity-40">Apagar peça</button><select aria-label="Abrir projeto salvo" value="" onChange={(e) => openNamedProject(e.target.value)} className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-100"><option value="">Abrir projeto...</option>{savedProjects.map((name) => <option key={name} value={name}>{name}</option>)}</select><button type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen(!explorerOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{explorerOpen ? 'Recolher Explorer' : 'Mostrar Explorer'}</button><button type="button" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(!propertiesOpen)} className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-100">{propertiesOpen ? 'Recolher Properties' : 'Mostrar Properties'}</button></div>
         <div className="flex flex-1 min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
           <Toolbox onAdd={addPiece} className="order-2 w-full shrink-0 lg:order-1 lg:w-[180px] lg:overflow-y-auto" />
           {explorerOpen && <Explorer pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} className="order-3 w-full shrink-0 lg:order-2 lg:w-[190px]" />}
-          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} tool={tool} onChange={updatePiece} className="order-1 h-[46dvh] w-full shrink-0 lg:order-3 lg:h-auto lg:w-auto lg:flex-1" />
+          <Viewport pieces={pieces} selectedId={selectedId} onSelect={setSelectedId} playing={playing} tool={tool} onChange={updatePiece} onTouch={(id) => runtimeRef.current?.fireTouched(id)} className="order-1 h-[46dvh] w-full shrink-0 lg:order-3 lg:h-auto lg:w-auto lg:flex-1" />
           {propertiesOpen && <Properties piece={selectedPiece} onChange={updatePiece} className="order-4 w-full shrink-0 lg:w-[220px]" />}
         </div>
       </section>
