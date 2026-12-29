@@ -6,7 +6,9 @@ import type { Piece } from '@/components/studio/types';
 // Suporta: game.Workspace.Nome, workspace:FindFirstChild("Nome"),
 // script.Parent, Instance.new("Part"), Color3.fromRGB, Vector3.new,
 // propriedades Name/Color/Position/Size/Rotation/Anchored,
-// metodos :Destroy() e evento .Touched:Connect(function(hit) ... end).
+// metodos :Destroy(), evento .Touched:Connect(function(hit) ... end)
+// e tempo: task.wait(segundos), task.spawn(fn), task.delay(segundos, fn)
+// (corrotinas retomadas por timers; Stop cancela tudo).
 export interface ScriptHost {
   log: (message: string) => void;
   getPieces: () => Piece[];
@@ -68,12 +70,19 @@ workspace = Workspace
 Color3 = { fromRGB = function(r, g, b) return { R = (r or 0) / 255, G = (g or 0) / 255, B = (b or 0) / 255 } end }
 Vector3 = { new = function(x, y, z) return { X = x or 0, Y = y or 0, Z = z or 0 } end }
 Instance = { new = function(kind) return wrap(__host_create(tostring(kind or "Part"))) end }
+task = {
+  wait = function(seconds) return coroutine.yield(math.max(0, tonumber(seconds) or 0)) end,
+  spawn = function(fn) __host_spawn(fn) end,
+  delay = function(seconds, fn) __host_delay(math.max(0, tonumber(seconds) or 0), fn) end,
+}
+wait = task.wait
 `;
 
 export class ScriptRuntime {
   private L: any;
   private touchedRefs = new Map<string, number[]>();
   private disposed = false;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(private host: ScriptHost) {
     this.L = lauxlib.luaL_newstate();
@@ -163,6 +172,62 @@ export class ScriptRuntime {
       }
       return 0;
     });
+    this.pushFn('__host_spawn', (L: any) => {
+      if (lua.lua_isfunction(L, 1)) {
+        lua.lua_pushvalue(L, 1);
+        const ref = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX);
+        this.startCoroutine(ref, 'task.spawn');
+      }
+      return 0;
+    });
+    this.pushFn('__host_delay', (L: any) => {
+      const seconds = Math.max(0, Math.min(3600, lua.lua_tonumber(L, 1) || 0));
+      if (lua.lua_isfunction(L, 2)) {
+        lua.lua_pushvalue(L, 2);
+        const ref = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX);
+        const timer = setTimeout(() => {
+          this.timers.delete(timer);
+          if (!this.disposed) this.startCoroutine(ref, 'task.delay');
+        }, seconds * 1000);
+        this.timers.add(timer);
+      }
+      return 0;
+    });
+  }
+
+  // Roda uma funcao Lua numa corrotina: task.wait(s) pausa e o timer retoma.
+  private startCoroutine(fnRef: number, label: string) {
+    if (this.disposed) return;
+    const thread = lua.lua_newthread(this.L);
+    lua.lua_rawgeti(this.L, lua.LUA_REGISTRYINDEX, fnRef);
+    lua.lua_xmove(this.L, thread, 1);
+    this.resumeThread(thread, label);
+  }
+
+  private resumeThread(thread: any, label: string) {
+    if (this.disposed) return;
+    let hooks = 0;
+    lua.lua_sethook(thread, () => {
+      if (++hooks > 50) {
+        lua.lua_pushstring(thread, to_luastring('limite de execucao atingido (loop infinito sem task.wait?)'));
+        lua.lua_error(thread);
+      }
+    }, lua.LUA_MASKCOUNT, 100000);
+    const status = lua.lua_resume(thread, this.L, 0);
+    lua.lua_sethook(thread, null, 0, 0);
+    if (status === lua.LUA_YIELD) {
+      const seconds = Math.max(0, Math.min(3600, lua.lua_tonumber(thread, -1) || 0));
+      lua.lua_pop(thread, 1);
+      const timer = setTimeout(() => {
+        this.timers.delete(timer);
+        this.resumeThread(thread, label);
+      }, Math.max(16, seconds * 1000));
+      this.timers.add(timer);
+    } else if (status !== lua.LUA_OK) {
+      const message = lua.lua_tojsstring(thread, -1) || 'erro desconhecido';
+      lua.lua_pop(thread, 1);
+      this.host.log(`Erro no ${label}: ${String(message).slice(0, 300)}`);
+    }
   }
 
   private exec(code: string, label: string): boolean {
@@ -188,7 +253,15 @@ export class ScriptRuntime {
     if (this.disposed || !piece.script?.trim()) return;
     // script.Parent aponta para o Workspace, como no Roblox
     this.exec(`script = { Parent = workspace, Name = ${JSON.stringify(piece.name)} }`, piece.name);
-    this.exec(piece.script, piece.name);
+    const loadStatus = lauxlib.luaL_loadstring(this.L, to_luastring(piece.script.slice(0, 20000)));
+    if (loadStatus !== lua.LUA_OK) {
+      const message = lua.lua_tojsstring(this.L, -1) || 'erro de sintaxe';
+      lua.lua_pop(this.L, 1);
+      this.host.log(`Erro no ${piece.name}: ${String(message).slice(0, 300)}`);
+      return;
+    }
+    const ref = lauxlib.luaL_ref(this.L, lua.LUA_REGISTRYINDEX);
+    this.startCoroutine(ref, piece.name);
   }
 
   fireTouched(pieceId: string) {
@@ -209,6 +282,8 @@ export class ScriptRuntime {
 
   dispose() {
     this.disposed = true;
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
     this.touchedRefs.clear();
     try { lua.lua_close(this.L); } catch { /* ja fechado */ }
   }
