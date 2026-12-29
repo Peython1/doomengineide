@@ -196,15 +196,22 @@ export class ScriptRuntime {
   }
 
   // Roda uma funcao Lua numa corrotina: task.wait(s) pausa e o timer retoma.
-  private startCoroutine(fnRef: number, label: string) {
+  private startCoroutine(fnRef: number, label: string, hitName?: string) {
     if (this.disposed) return;
     const thread = lua.lua_newthread(this.L);
     lua.lua_rawgeti(this.L, lua.LUA_REGISTRYINDEX, fnRef);
     lua.lua_xmove(this.L, thread, 1);
-    this.resumeThread(thread, label);
+    let nargs = 0;
+    if (hitName) {
+      lua.lua_newtable(thread);
+      lua.lua_pushstring(thread, to_luastring(hitName));
+      lua.lua_setfield(thread, -2, 'Name');
+      nargs = 1;
+    }
+    this.resumeThread(thread, label, nargs);
   }
 
-  private resumeThread(thread: any, label: string) {
+  private resumeThread(thread: any, label: string, nargs = 0) {
     if (this.disposed) return;
     let hooks = 0;
     lua.lua_sethook(thread, () => {
@@ -213,7 +220,7 @@ export class ScriptRuntime {
         lua.lua_error(thread);
       }
     }, lua.LUA_MASKCOUNT, 100000);
-    const status = lua.lua_resume(thread, this.L, 0);
+    const status = lua.lua_resume(thread, this.L, nargs);
     lua.lua_sethook(thread, null, 0, 0);
     if (status === lua.LUA_YIELD) {
       const seconds = Math.max(0, Math.min(3600, lua.lua_tonumber(thread, -1) || 0));
@@ -266,17 +273,9 @@ export class ScriptRuntime {
 
   fireTouched(pieceId: string) {
     if (this.disposed) return;
+    // Em corrotina, para task.wait funcionar dentro do Touched
     for (const ref of this.touchedRefs.get(pieceId) ?? []) {
-      lua.lua_rawgeti(this.L, lua.LUA_REGISTRYINDEX, ref);
-      lua.lua_newtable(this.L);
-      lua.lua_pushstring(this.L, to_luastring('Character'));
-      lua.lua_setfield(this.L, -2, 'Name');
-      const status = lua.lua_pcall(this.L, 1, 0, 0);
-      if (status !== lua.LUA_OK) {
-        const message = lua.lua_tojsstring(this.L, -1) || 'erro no Touched';
-        lua.lua_pop(this.L, 1);
-        this.host.log(`Erro no Touched: ${String(message).slice(0, 300)}`);
-      }
+      this.startCoroutine(ref, 'Touched', 'Character');
     }
   }
 
